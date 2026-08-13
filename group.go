@@ -25,6 +25,10 @@ func (p *Pool) Group(ctx context.Context) *Group {
 	}
 }
 
+func (g *Group) Context() context.Context {
+	return g.ctx
+}
+
 func (g *Group) Wait() error {
 	g.wg.Wait()
 	if g.cancel != nil {
