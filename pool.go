@@ -31,6 +31,8 @@ func WithCapacity(n int32) Option {
 	}
 }
 
+// WithIdleTimeout 设置空闲 worker 的回收周期。
+// timeout 小于 0 时表示不回收空闲 worker，worker 只会在池关闭时退出。
 func WithIdleTimeout(timeout time.Duration) Option {
 	return func(p *Pool) {
 		p.idleTimeout = timeout
@@ -83,7 +85,7 @@ func New(options ...Option) *Pool {
 	if p.taskQueueCapacity < 0 {
 		p.taskQueueCapacity = 0
 	}
-	if p.idleTimeout <= 0 {
+	if p.idleTimeout == 0 {
 		p.idleTimeout = defaultIdleTimeout
 	}
 
@@ -262,7 +264,14 @@ func (p *Pool) handlePanic(x any) {
 func (p *Pool) cleanupIdleWorkers() {
 	defer close(p.cleanupDone)
 
-	ticker := time.NewTicker(p.idleTimeout)
+	if p.idleTimeout < 0 {
+		// 负值表示不回收空闲 worker，仅等待关闭信号。
+		// 不能跳过本 goroutine，否则 Close 在 <-cleanupDone 处会永久阻塞。
+		<-p.closed
+		return
+	}
+
+	var ticker = time.NewTicker(p.idleTimeout)
 	defer ticker.Stop()
 
 	for {
@@ -272,7 +281,7 @@ func (p *Pool) cleanupIdleWorkers() {
 		case <-ticker.C:
 		}
 
-		workerCount := p.workerCount.Load()
+		var workerCount = p.workerCount.Load()
 		if workerCount == 0 || len(p.taskQueue) != 0 {
 			continue
 		}

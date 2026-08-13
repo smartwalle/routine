@@ -16,13 +16,13 @@ type Group struct {
 	err     error
 }
 
-func (p *Pool) Group(ctx context.Context) *Group {
+func (p *Pool) Group(ctx context.Context) (*Group, context.Context) {
 	ctx, cancel := context.WithCancelCause(ctx)
 	return &Group{
 		ctx:    ctx,
 		cancel: cancel,
 		pool:   p,
-	}
+	}, ctx
 }
 
 func (g *Group) Context() context.Context {
